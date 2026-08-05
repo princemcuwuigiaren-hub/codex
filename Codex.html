@@ -1,0 +1,1719 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>Codex</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#14161f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Codex">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Spectral:wght@400;500;600;700&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --ink:#14161f;
+    --paper:#1b1f2b;
+    --paper-raised:#242a3a;
+    --paper-light:#e9e6dc;
+    --brass:#c9a227;
+    --brass-dim:#8a7220;
+    --teal:#4a7a8c;
+    --muted:#6b7280;
+    --line:#333a4d;
+    --danger:#b5544a;
+    --radius:10px;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  body{
+    margin:0; background:var(--ink); color:var(--paper-light);
+    font-family:'Inter',sans-serif; min-height:100vh;
+    display:flex; flex-direction:column;
+  }
+  header.app-header{
+    padding:20px 18px 14px; border-bottom:1px solid var(--line);
+    display:flex; align-items:baseline; justify-content:space-between;
+  }
+  header.app-header .word{
+    font-family:'Spectral',serif; font-weight:700; font-size:26px; letter-spacing:0.02em;
+    color:var(--paper-light);
+  }
+  header.app-header .word span{color:var(--brass);}
+
+  .kebab-btn{
+    background:none; border:none; color:var(--muted); cursor:pointer; padding:6px;
+    display:flex; align-items:center; justify-content:center;
+  }
+  .kebab-btn svg{width:22px; height:22px; stroke:var(--paper-light); fill:none;}
+  .kebab-menu{
+    position:absolute; top:56px; right:16px; background:var(--paper-raised); border:1px solid var(--line);
+    border-radius:10px; overflow:hidden; z-index:50; display:none; min-width:150px;
+    box-shadow:0 8px 24px rgba(0,0,0,0.4);
+  }
+  .kebab-menu.open{display:block;}
+  .kebab-menu button{
+    display:block; width:100%; text-align:left; padding:13px 16px; background:none; border:none;
+    color:var(--paper-light); font-size:14px; font-family:'Inter',sans-serif; cursor:pointer;
+  }
+  .kebab-menu button:active{background:var(--paper);}
+  .kebab-menu button + button{border-top:1px solid var(--line);}
+
+  nav.tabs{
+    display:flex; border-top:1px solid var(--line); background:var(--paper);
+    position:fixed; left:0; right:0; bottom:0; z-index:40;
+    padding-bottom:env(safe-area-inset-bottom);
+  }
+  nav.tabs button{
+    flex:1; padding:9px 4px 8px; background:none; border:none; color:var(--muted);
+    font-family:'Inter',sans-serif; font-size:10.5px; font-weight:600; letter-spacing:0.02em;
+    cursor:pointer; display:flex; flex-direction:column; align-items:center; gap:3px;
+  }
+  nav.tabs button svg{width:21px; height:21px; stroke:var(--muted); fill:none; stroke-width:1.8;}
+  nav.tabs button.active{color:var(--brass);}
+  nav.tabs button.active svg{stroke:var(--brass);}
+
+  main{flex:1; overflow-y:auto; padding:16px; padding-bottom:88px;}
+  .view{display:none;}
+  .view.active{display:block;}
+
+  /* LIBRARY */
+  .subject-card{
+    background:var(--paper-raised); border:1px solid var(--line); border-radius:var(--radius);
+    margin-bottom:12px; overflow:hidden; cursor:pointer;
+  }
+  .subject-card:active{background:var(--paper);}
+  .subject-head{
+    padding:16px; display:flex; justify-content:space-between; align-items:center;
+  }
+  .subject-head .name{font-family:'Spectral',serif; font-size:18px; font-weight:600;}
+  .subject-head .count{font-size:11px; color:var(--muted); font-family:'IBM Plex Mono',monospace;}
+  .subject-head .arrow{color:var(--muted); font-size:15px; margin-left:10px;}
+
+  .topic-title{font-size:13px; font-weight:600; color:var(--brass); margin-bottom:6px; text-transform:uppercase; letter-spacing:0.05em;}
+
+  .subtopic-row{
+    display:flex; justify-content:space-between; align-items:center;
+    padding:12px 10px; border-radius:8px; cursor:pointer;
+  }
+  .subtopic-row:active{background:var(--paper);}
+  .subtopic-row .name{font-size:14.5px;}
+  .subtopic-row .arrow{color:var(--muted); font-size:13px; transition:transform 0.15s;}
+  .subtopic-row .arrow.open{transform:rotate(90deg);}
+  .progress-dot{width:8px; height:8px; border-radius:50%; margin-right:8px; display:inline-block; flex-shrink:0;}
+  .dot-understand{background:#5a9c6e;}
+  .dot-kinda{background:var(--brass);}
+  .dot-lost{background:var(--danger);}
+  .dot-none{background:var(--muted); opacity:0.4;}
+
+  .empty{
+    text-align:center; padding:60px 20px; color:var(--muted);
+  }
+  .empty .big{font-family:'Spectral',serif; font-size:19px; color:var(--paper-light); margin-bottom:8px;}
+  .empty p{font-size:13.5px; line-height:1.5;}
+
+  /* IMPORT */
+  .import-panel{background:var(--paper-raised); border:1px solid var(--line); border-radius:var(--radius); padding:16px;}
+  .import-panel label{font-size:12px; color:var(--muted); font-family:'IBM Plex Mono',monospace; display:block; margin-bottom:8px;}
+  textarea{
+    width:100%; min-height:180px; background:var(--ink); color:var(--paper-light);
+    border:1px solid var(--line); border-radius:8px; padding:12px; font-family:'IBM Plex Mono',monospace;
+    font-size:12.5px; line-height:1.6; resize:vertical;
+  }
+  .file-row{display:flex; gap:8px; margin-top:12px;}
+  .file-row input[type=file]{display:none;}
+  .btn{
+    background:var(--brass); color:#1b1508; border:none; border-radius:8px; padding:11px 16px;
+    font-weight:600; font-size:13.5px; cursor:pointer; font-family:'Inter',sans-serif;
+  }
+  .btn.secondary{background:transparent; color:var(--paper-light); border:1px solid var(--line);}
+  .btn.small{padding:7px 12px; font-size:12px;}
+  .btn:active{opacity:0.85;}
+  .status{font-size:12px; margin-top:10px; color:var(--teal); font-family:'IBM Plex Mono',monospace;}
+  .status.error{color:var(--danger);}
+
+  .marker-ref{margin-top:18px; font-size:11.5px; color:var(--muted); line-height:1.7;}
+  .marker-ref .tag{color:var(--brass); font-family:'IBM Plex Mono',monospace;}
+
+  /* SEARCH */
+  input.search-box{
+    width:100%; padding:12px 14px; background:var(--paper-raised); border:1px solid var(--line);
+    border-radius:8px; color:var(--paper-light); font-size:14px; margin-bottom:14px;
+  }
+  .result-item{
+    padding:12px 14px; background:var(--paper-raised); border:1px solid var(--line); border-radius:8px;
+    margin-bottom:8px; cursor:pointer;
+  }
+  .result-item .path{font-size:10.5px; color:var(--muted); font-family:'IBM Plex Mono',monospace; margin-bottom:4px;}
+  .result-item .snippet{font-size:13px; color:var(--paper-light);}
+  .result-item .snippet mark{background:var(--brass); color:#1b1508; border-radius:2px; padding:0 2px;}
+
+  /* COURSE PAGE */
+  .course-top{
+    display:flex; align-items:center; gap:10px; margin-bottom:16px;
+  }
+  .back-btn{
+    background:none; border:none; color:var(--muted); font-size:14px; font-weight:600;
+    cursor:pointer; padding:6px 0; font-family:'Inter',sans-serif;
+  }
+  .course-name{font-family:'Spectral',serif; font-size:21px; font-weight:700;}
+
+  .topic-chip-row{
+    display:flex; gap:8px; overflow-x:auto; padding-bottom:10px; margin-bottom:14px;
+    border-bottom:1px solid var(--line);
+  }
+  .topic-chip-row::-webkit-scrollbar{display:none;}
+  .chip{
+    flex-shrink:0; background:var(--paper-raised); border:1px solid var(--line); color:var(--muted);
+    padding:8px 14px; border-radius:20px; font-size:12.5px; font-weight:600; cursor:pointer;
+    white-space:nowrap;
+  }
+  .chip.active{background:var(--brass); color:#1b1508; border-color:var(--brass);}
+
+  .subtopic-item{
+    background:var(--paper-raised); border:1px solid var(--line); border-radius:10px;
+    margin-bottom:10px; overflow:hidden;
+  }
+  .subtopic-panel{display:none; padding:0 14px 14px; border-top:1px solid var(--line); margin-top:2px; padding-top:12px;}
+  .subtopic-panel.open{display:block;}
+
+  .read-page{font-size:15.5px; line-height:1.75;}
+  .section-label{
+    font-family:'IBM Plex Mono',monospace; font-size:11px; color:var(--brass-dim);
+    text-transform:uppercase; letter-spacing:0.08em; margin:26px 0 8px;
+  }
+  .section-label:first-child{margin-top:0;}
+  .prose{color:var(--paper-light); margin:0;}
+
+  .formula-block{
+    background:var(--paper-raised); border-radius:8px; padding:16px 18px; margin:8px 0 4px;
+    font-family:'IBM Plex Mono',monospace; font-size:16px; color:var(--brass); text-align:center;
+  }
+  .example-block{
+    border-left:3px solid var(--teal); padding:2px 0 2px 16px; margin:8px 0 4px; color:var(--paper-light);
+  }
+  .note-block{
+    border-left:3px solid var(--brass); background:rgba(201,162,39,0.07); border-radius:0 8px 8px 0;
+    padding:12px 16px; margin:8px 0 4px; font-size:14px; color:var(--paper-light);
+  }
+  .summary-block{
+    border-top:1px solid var(--line); margin-top:26px; padding-top:16px;
+    font-style:italic; color:var(--muted); font-size:14.5px;
+  }
+
+  .card{
+    background:var(--paper); border:1px solid var(--line); border-radius:10px;
+    padding:14px; margin-bottom:10px;
+  }
+  .card .tag{
+    display:inline-block; font-family:'IBM Plex Mono',monospace; font-size:10.5px; color:var(--brass);
+    background:rgba(201,162,39,0.12); padding:3px 8px; border-radius:5px; margin-bottom:8px; letter-spacing:0.03em;
+  }
+  .card .body-text{font-size:14px; line-height:1.6; white-space:pre-wrap;}
+
+  .rate-row{display:flex; gap:8px; margin-top:10px;}
+  .rate-row button{
+    flex:1; padding:10px 6px; border-radius:7px; border:1px solid var(--line); background:var(--paper-raised);
+    cursor:pointer; opacity:0.55; display:flex; flex-direction:column; align-items:center; gap:5px;
+    font-family:'Inter',sans-serif;
+  }
+  .rate-row button .rate-mark{
+    font-family:'Spectral',serif; font-size:18px; font-weight:700; color:var(--muted);
+    width:34px; height:34px; border-radius:50%; border:1.5px solid var(--line);
+    display:flex; align-items:center; justify-content:center;
+  }
+  .rate-row button.selected .rate-mark{color:#1b1508; background:var(--brass); border-color:var(--brass);}
+  .rate-row button .rate-label{font-size:9.5px; letter-spacing:0.04em; text-transform:uppercase; color:var(--muted); font-family:'IBM Plex Mono',monospace;}
+  .rate-row button.selected{opacity:1; border-color:var(--brass);}
+
+  .write-box textarea{min-height:100px; margin-top:8px;}
+
+  /* PRACTICE / WRITTEN TEST */
+  .mode-card{
+    background:var(--paper-raised); border:1px solid var(--line); border-radius:12px;
+    padding:20px 18px; margin-bottom:14px; cursor:pointer;
+  }
+  .mode-card:active{background:var(--paper);}
+  .mode-card .mode-title{font-family:'Spectral',serif; font-size:18px; font-weight:600; margin-bottom:5px;}
+  .mode-card .mode-desc{font-size:12.5px; color:var(--muted); line-height:1.5;}
+
+  .timer-bar{
+    position:sticky; top:0; z-index:5; background:var(--ink); border-bottom:1px solid var(--line);
+    padding:10px 0 14px; margin-bottom:14px; display:flex; justify-content:space-between; align-items:center;
+  }
+  .timer-bar .clock{font-family:'IBM Plex Mono',monospace; font-size:19px; color:var(--brass); font-weight:600;}
+  .timer-bar .clock.low{color:var(--danger);}
+  .timer-bar .qcount{font-size:11.5px; color:var(--muted); font-family:'IBM Plex Mono',monospace;}
+
+  .duration-row{display:flex; gap:8px; align-items:center; margin:16px 0;}
+  .duration-row input{
+    width:70px; padding:10px; background:var(--paper-raised); border:1px solid var(--line);
+    border-radius:8px; color:var(--paper-light); font-size:14px; text-align:center;
+  }
+
+  .question-block{
+    background:var(--paper-raised); border:1px solid var(--line); border-radius:10px;
+    padding:14px; margin-bottom:12px;
+  }
+  .question-block .qmeta{font-size:10.5px; color:var(--muted); font-family:'IBM Plex Mono',monospace; margin-bottom:8px;}
+  .question-block .qtext{font-size:14.5px; line-height:1.5; margin-bottom:10px;}
+  .question-block textarea{min-height:90px;}
+  .question-block textarea:disabled{opacity:0.6; background:var(--paper);}
+  .ai-badge{
+    display:inline-block; font-family:'IBM Plex Mono',monospace; font-size:10px; color:var(--teal);
+    background:rgba(74,122,140,0.15); padding:2px 7px; border-radius:5px; margin-left:8px; letter-spacing:0.03em;
+  }
+  .gen-more-row{margin-top:14px;}
+  .gen-status{font-size:12px; color:var(--muted); font-family:'IBM Plex Mono',monospace; margin-top:8px; text-align:center;}
+
+  .tutor-section{margin-top:30px; border-top:1px solid var(--line); padding-top:16px;}
+  .tutor-chip-row{display:flex; gap:8px; overflow-x:auto; padding-bottom:2px; margin-bottom:12px;}
+  .tutor-chip-row::-webkit-scrollbar{display:none;}
+  .tutor-answer{
+    border-left:3px solid var(--teal); background:rgba(74,122,140,0.08); border-radius:0 8px 8px 0;
+    padding:12px 16px; margin-top:12px; font-size:14px; line-height:1.6; white-space:pre-wrap;
+  }
+  .save-line{display:flex; justify-content:space-between; align-items:center; margin-top:8px;}
+  .save-line .saved-tag{font-size:11px; color:var(--teal); font-family:'IBM Plex Mono',monospace;}
+</style>
+</head>
+<body>
+
+<header class="app-header">
+  <div>
+    <div class="word">Co<span>dex</span></div>
+  </div>
+  <button class="kebab-btn" id="kebabBtn">
+    <svg viewBox="0 0 24 24"><circle cx="12" cy="5" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="12" cy="19" r="1.6"/></svg>
+  </button>
+  <div class="kebab-menu" id="kebabMenu">
+    <button onclick="switchTab('import'); closeKebab();">Import</button>
+    <button onclick="switchTab('settings'); closeKebab();">Settings</button>
+  </div>
+</header>
+
+<main>
+  <div id="view-library" class="view active"></div>
+
+  <div id="view-search" class="view">
+    <input type="text" class="search-box" id="searchInput" placeholder="Search topics, definitions, notes…">
+    <div id="searchResults"></div>
+  </div>
+
+  <div id="view-import" class="view">
+    <div class="import-panel">
+      <div class="file-row" style="margin-top:0;">
+        <label class="btn" for="fileInput" style="text-align:center; flex:1;">Import File (.txt .md .pdf .docx)</label>
+        <input type="file" id="fileInput" accept=".txt,.md,.pdf,.docx">
+      </div>
+      <div class="status" id="importStatus"></div>
+
+      <button class="btn secondary small" id="pasteToggle" style="width:100%; margin-top:16px;">Paste text instead</button>
+      <div id="pasteSection" style="display:none; margin-top:12px;">
+        <label>PASTE STRUCTURED TEXT</label>
+        <textarea id="pasteArea" placeholder="#SUBJECT GLT102
+#TOPIC Motion
+#SUBTOPIC Velocity
+#DEFINITION Rate of change of displacement with time.
+#FORMULA v = d/t
+#EXAMPLE A car travels 100m in 20s. v = 100/20 = 5 m/s
+#PASTQUESTION Define velocity and distinguish it from speed."></textarea>
+        <div class="file-row">
+          <button class="btn" id="addPasted">Add to Library</button>
+          <button class="btn secondary" id="loadSample">Load Sample</button>
+        </div>
+        <button class="btn secondary small" id="schemaToggle" style="width:100%; margin-top:14px;">View full schema</button>
+        <div class="marker-ref" id="schemaRef" style="display:none; margin-top:10px;">
+          Structural: <span class="tag">#SUBJECT</span> <span class="tag">#TOPIC</span> <span class="tag">#SUBTOPIC</span><br>
+          Content: <span class="tag">#DEFINITION</span> <span class="tag">#EXPLANATION</span> <span class="tag">#FORMULA</span> <span class="tag">#EXAMPLE</span> <span class="tag">#PASTQUESTION</span> <span class="tag">#NOTE</span> <span class="tag">#SUMMARY</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="view-settings" class="view">
+    <div class="course-name" style="margin-bottom:16px;">Settings</div>
+
+    <div class="import-panel">
+      <label>GEMINI API KEY</label>
+      <input type="password" id="geminiKeyInput" placeholder="Paste your Gemini API key" style="width:100%; padding:11px; background:var(--ink); border:1px solid var(--line); border-radius:8px; color:var(--paper-light); font-family:'IBM Plex Mono',monospace; font-size:12.5px;">
+      <div class="file-row">
+        <button class="btn" id="saveGeminiKey" style="flex:1;">Save &amp; Detect Models</button>
+      </div>
+      <div class="status" id="geminiStatus"></div>
+      <p style="font-size:11px; color:var(--muted); line-height:1.6; margin-top:10px;">
+        Stored only in this browser. Not written into the app file. Anyone using this unlocked device could read it out.
+      </p>
+    </div>
+
+    <div class="import-panel" style="margin-top:14px;">
+      <label>LIBRARY DATA</label>
+      <div class="file-row" style="margin-top:0;">
+        <button class="btn secondary small" id="exportBtn">Export Library</button>
+        <button class="btn secondary small" id="clearBtn" style="color:var(--danger); border-color:var(--danger);">Clear Library</button>
+      </div>
+    </div>
+
+    <div class="import-panel" style="margin-top:14px;">
+      <label>ABOUT</label>
+      <p style="font-size:12.5px; color:var(--muted); line-height:1.6;">Codex. A personal learning system.</p>
+    </div>
+  </div>
+
+  <div id="view-course" class="view"></div>
+
+  <div id="view-practice" class="view"></div>
+</main>
+
+<nav class="tabs">
+  <button data-view="library" class="active">
+    <svg viewBox="0 0 24 24"><path d="M4 5c3-1.5 6-1.5 8 0 2-1.5 5-1.5 8 0v14c-3-1.5-6-1.5-8 0-2-1.5-5-1.5-8 0V5z" stroke-linejoin="round"/><path d="M12 5v14"/></svg>
+    <span>Library</span>
+  </button>
+  <button data-view="practice">
+    <svg viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 016.5 17H20" stroke-linecap="round" stroke-linejoin="round"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 014 19.5v-15A2.5 2.5 0 016.5 2z" stroke-linejoin="round"/><path d="M9 7h7M9 11h5" stroke-linecap="round"/></svg>
+    <span>Practice</span>
+  </button>
+  <button data-view="search">
+    <svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M20 20l-4.8-4.8" stroke-linecap="round"/></svg>
+    <span>Search</span>
+  </button>
+</nav>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js"></script>
+<script>
+pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+
+const MARKERS = ["SUBJECT","TOPIC","SUBTOPIC","DEFINITION","EXPLANATION","FORMULA","EXAMPLE","PASTQUESTION","NOTE","SUMMARY"];
+const CONTENT_MARKERS = MARKERS.slice(3);
+
+function loadLibrary(){
+  try{ return JSON.parse(localStorage.getItem('codex-library')) || {subjects:{}}; }
+  catch(e){ return {subjects:{}}; }
+}
+function saveLibrary(lib){ localStorage.setItem('codex-library', JSON.stringify(lib)); }
+function loadProgress(){
+  try{ return JSON.parse(localStorage.getItem('codex-progress')) || {}; }
+  catch(e){ return {}; }
+}
+function saveProgress(p){ localStorage.setItem('codex-progress', JSON.stringify(p)); }
+function loadWritten(){
+  try{ return JSON.parse(localStorage.getItem('codex-written')) || {}; }
+  catch(e){ return {}; }
+}
+function saveWritten(w){ localStorage.setItem('codex-written', JSON.stringify(w)); }
+
+let library = loadLibrary();
+let progress = loadProgress();
+let written = loadWritten();
+
+// course page state
+let courseState = { subject: null, topic: null, subtopic: null, level: 'topics' };
+
+function emptySubtopic(){
+  let o = {};
+  CONTENT_MARKERS.forEach(m => o[m] = []);
+  return o;
+}
+
+function parseMarkerText(text){
+  const lines = text.split(/\r?\n/);
+  const markerRegex = new RegExp("^#(" + MARKERS.join("|") + ")\\b\\s*(.*)$", "i");
+  let curSubject = null, curTopic = null, curSubtopic = null;
+  let curContentType = null, buffer = [];
+
+  function flush(){
+    if(curContentType && curSubtopic && buffer.length){
+      const text = buffer.join("\n").trim();
+      if(text) curSubtopic.data[curContentType].push(text);
+    }
+    buffer = [];
+  }
+  function ensureSubject(name){
+    if(!library.subjects[name]) library.subjects[name] = {topics:{}};
+    return library.subjects[name];
+  }
+  function ensureTopic(subj, name){
+    if(!subj.topics[name]) subj.topics[name] = {subtopics:{}};
+    return subj.topics[name];
+  }
+  function ensureSubtopic(topic, name){
+    if(!topic.subtopics[name]) topic.subtopics[name] = {data: emptySubtopic()};
+    return topic.subtopics[name];
+  }
+
+  let subjObj = null, topicObj = null;
+
+  lines.forEach(line => {
+    const m = line.match(markerRegex);
+    if(m){
+      flush();
+      const marker = m[1].toUpperCase();
+      const inline = m[2].trim();
+      if(marker === "SUBJECT"){
+        curSubject = inline || "Untitled Subject";
+        subjObj = ensureSubject(curSubject);
+        topicObj = null; curSubtopic = null; curContentType = null;
+      } else if(marker === "TOPIC"){
+        if(!subjObj){ curSubject = "Untitled Subject"; subjObj = ensureSubject(curSubject); }
+        curTopic = inline || "Untitled Topic";
+        topicObj = ensureTopic(subjObj, curTopic);
+        curSubtopic = null; curContentType = null;
+      } else if(marker === "SUBTOPIC"){
+        if(!topicObj){ if(!subjObj){ curSubject="Untitled Subject"; subjObj=ensureSubject(curSubject);} curTopic="General"; topicObj=ensureTopic(subjObj,curTopic); }
+        const name = inline || "Untitled Subtopic";
+        curSubtopic = ensureSubtopic(topicObj, name);
+        curContentType = null;
+      } else {
+        if(!curSubtopic){
+          if(!subjObj){ curSubject="Untitled Subject"; subjObj=ensureSubject(curSubject); }
+          if(!topicObj){ curTopic="General"; topicObj=ensureTopic(subjObj,curTopic); }
+          curSubtopic = ensureSubtopic(topicObj, "General");
+        }
+        curContentType = marker;
+        if(inline) buffer.push(inline);
+      }
+    } else {
+      if(curContentType) buffer.push(line);
+    }
+  });
+  flush();
+  saveLibrary(library);
+}
+
+function countSubtopics(subject){
+  let n = 0;
+  Object.values(subject.topics).forEach(t => n += Object.keys(t.subtopics).length);
+  return n;
+}
+
+function progressKey(s,t,st){ return `${s}::${t}::${st}`; }
+
+function escapeHtml(s){
+  return (s||'').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+function escAttr(s){ return (s||'').replace(/'/g, "\\'"); }
+
+// ---------- LIBRARY (course selector, flat list, no accordion) ----------
+function renderLibrary(){
+  const el = document.getElementById('view-library');
+  const subjects = Object.keys(library.subjects);
+  if(subjects.length === 0){
+    el.innerHTML = `<div class="empty"><div class="big">Your library is empty</div>
+      <p>Go to Import, paste structured content or load the sample to see how Codex organizes it.</p></div>`;
+    return;
+  }
+  el.innerHTML = subjects.map(sName => {
+    const subj = library.subjects[sName];
+    return `<div class="subject-card" onclick="openCourse('${escAttr(sName)}')">
+      <div class="subject-head">
+        <div class="name">${escapeHtml(sName)}</div>
+        <div style="display:flex; align-items:center;">
+          <div class="count">${countSubtopics(subj)} subtopics</div>
+          <div class="arrow">›</div>
+        </div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+// ---------- COURSE PAGE (shelf drill-down: topics -> subtopics -> content) ----------
+function openCourse(sName, tName, stName){
+  courseState.subject = sName;
+  if(tName && stName){
+    courseState.topic = tName;
+    courseState.subtopic = stName;
+    courseState.level = 'content';
+  } else {
+    courseState.level = 'topics';
+  }
+  switchTab('course');
+  renderCoursePage();
+}
+
+function cssKey(key){ return key.replace(/[^a-zA-Z0-9]/g,'_'); }
+
+function openTopic(tName){
+  courseState.topic = tName;
+  courseState.level = 'subtopics';
+  renderCoursePage();
+}
+
+function openSubtopic(stName){
+  courseState.subtopic = stName;
+  courseState.level = 'content';
+  renderCoursePage();
+}
+
+function backToTopics(){
+  courseState.level = 'topics';
+  renderCoursePage();
+}
+
+function backToSubtopics(){
+  courseState.level = 'subtopics';
+  renderCoursePage();
+}
+
+function renderCoursePage(){
+  const el = document.getElementById('view-course');
+  if(courseState.level === 'topics') el.innerHTML = renderTopicsShelf();
+  else if(courseState.level === 'subtopics') el.innerHTML = renderSubtopicsShelf();
+  else el.innerHTML = renderSubtopicContentPage();
+}
+
+function renderTopicsShelf(){
+  const sName = courseState.subject;
+  const subj = library.subjects[sName];
+  if(!subj) return '';
+  const topics = Object.keys(subj.topics);
+  let html = `<div class="course-top">
+    <button class="back-btn" onclick="switchTab('library')">‹ Library</button>
+  </div>
+  <div class="course-name" style="margin-bottom:16px;">${escapeHtml(sName)}</div>`;
+  topics.forEach(t => {
+    const count = Object.keys(subj.topics[t].subtopics).length;
+    html += `<div class="subject-card" onclick="openTopic('${escAttr(t)}')">
+      <div class="subject-head">
+        <div class="name">${escapeHtml(t)}</div>
+        <div style="display:flex; align-items:center;">
+          <div class="count">${count} subtopics</div>
+          <div class="arrow">›</div>
+        </div>
+      </div>
+    </div>`;
+  });
+  return html;
+}
+
+function renderSubtopicsShelf(){
+  const sName = courseState.subject, tName = courseState.topic;
+  const subj = library.subjects[sName];
+  const topic = subj.topics[tName];
+  const subtopics = Object.keys(topic.subtopics);
+  let html = `<div class="course-top">
+    <button class="back-btn" onclick="backToTopics()">‹ ${escapeHtml(sName)}</button>
+  </div>
+  <div class="course-name" style="margin-bottom:16px;">${escapeHtml(tName)}</div>`;
+  subtopics.forEach(stName => {
+    const key = progressKey(sName, tName, stName);
+    const p = progress[key];
+    const dotClass = p === 'understand' ? 'dot-understand' : p === 'kinda' ? 'dot-kinda' : p === 'lost' ? 'dot-lost' : 'dot-none';
+    html += `<div class="subject-card" onclick="openSubtopic('${escAttr(stName)}')">
+      <div class="subject-head">
+        <div class="name"><span class="progress-dot ${dotClass}"></span>${escapeHtml(stName)}</div>
+        <div class="arrow">›</div>
+      </div>
+    </div>`;
+  });
+  return html;
+}
+
+function renderSubtopicContentPage(){
+  const sName = courseState.subject, tName = courseState.topic, stName = courseState.subtopic;
+  const data = library.subjects[sName].topics[tName].subtopics[stName].data;
+
+  let html = '<div class="read-page">';
+  let hasContent = false;
+
+  (data['DEFINITION']||[]).forEach(text => {
+    hasContent = true;
+    html += `<div class="section-label">Definition</div><p class="prose">${escapeHtml(text)}</p>`;
+  });
+  (data['EXPLANATION']||[]).forEach(text => {
+    hasContent = true;
+    html += `<div class="section-label">In plain terms</div><p class="prose">${escapeHtml(text)}</p>`;
+  });
+  (data['FORMULA']||[]).forEach(text => {
+    hasContent = true;
+    html += `<div class="section-label">Formula</div><div class="formula-block">${escapeHtml(text)}</div>`;
+  });
+  (data['EXAMPLE']||[]).forEach(text => {
+    hasContent = true;
+    html += `<div class="section-label">Example</div><div class="example-block">${escapeHtml(text)}</div>`;
+  });
+  (data['NOTE']||[]).forEach(text => {
+    hasContent = true;
+    html += `<div class="section-label">Note</div><div class="note-block">⚠ ${escapeHtml(text)}</div>`;
+  });
+  (data['SUMMARY']||[]).forEach(text => {
+    hasContent = true;
+    html += `<div class="summary-block">${escapeHtml(text)}</div>`;
+  });
+
+  if(!hasContent) html += `<div class="empty" style="padding:20px 10px;"><p>No content fields under this subtopic yet.</p></div>`;
+  html += '</div>';
+
+  return `<div class="course-top">
+      <button class="back-btn" onclick="backToSubtopics()">‹ ${escapeHtml(tName)}</button>
+    </div>
+    <div class="course-name" style="margin-bottom:18px; font-size:19px;">${escapeHtml(stName)}</div>
+    ${html}
+    ${renderRating(sName,tName,stName)}
+    ${renderTutorSection(sName,tName,stName)}`;
+}
+
+function renderRating(sName,tName,stName){
+  const key = progressKey(sName,tName,stName);
+  const cur = progress[key];
+  return `<div class="summary-block" style="font-style:normal; border-top:1px solid var(--line); margin-top:30px;">
+    <div class="section-label" style="margin-top:0;">Self-check</div>
+    <div class="rate-row">
+      <button class="${cur==='understand'?'selected':''}" onclick="rate('${escAttr(sName)}','${escAttr(tName)}','${escAttr(stName)}','understand')">
+        <span class="rate-mark">✓</span><span class="rate-label">Understood</span>
+      </button>
+      <button class="${cur==='kinda'?'selected':''}" onclick="rate('${escAttr(sName)}','${escAttr(tName)}','${escAttr(stName)}','kinda')">
+        <span class="rate-mark">~</span><span class="rate-label">Reviewing</span>
+      </button>
+      <button class="${cur==='lost'?'selected':''}" onclick="rate('${escAttr(sName)}','${escAttr(tName)}','${escAttr(stName)}','lost')">
+        <span class="rate-mark">✗</span><span class="rate-label">Unclear</span>
+      </button>
+    </div>
+  </div>`;
+}
+
+function renderTutorSection(sName,tName,stName){
+  return `<div class="tutor-section">
+    <div class="section-label" style="margin-top:0;">Ask AI</div>
+    <div class="tutor-chip-row">
+      <button class="chip" onclick="askTutor('${escAttr(sName)}','${escAttr(tName)}','${escAttr(stName)}','Explain this like I am 5 years old')">Explain like I'm 5</button>
+      <button class="chip" onclick="askTutor('${escAttr(sName)}','${escAttr(tName)}','${escAttr(stName)}','Give me an exam-ready definition')">Exam definition</button>
+      <button class="chip" onclick="askTutor('${escAttr(sName)}','${escAttr(tName)}','${escAttr(stName)}','Which formula should I memorize and why')">Key formula</button>
+      <button class="chip" onclick="askTutor('${escAttr(sName)}','${escAttr(tName)}','${escAttr(stName)}','Why is this true')">Why is this true</button>
+    </div>
+    <div class="file-row" style="margin-top:0;">
+      <input type="text" id="tutorInput" placeholder="Or ask your own question" style="flex:1; padding:11px; background:var(--paper-raised); border:1px solid var(--line); border-radius:8px; color:var(--paper-light); font-size:13.5px;">
+      <button class="btn small" onclick="askTutor('${escAttr(sName)}','${escAttr(tName)}','${escAttr(stName)}', null)">Ask</button>
+    </div>
+    <div id="tutorAnswer"></div>
+  </div>`;
+}
+
+function getSubtopicContentContext(sName,tName,stName){
+  const data = library.subjects[sName].topics[tName].subtopics[stName].data;
+  let block = '';
+  ['DEFINITION','EXPLANATION','FORMULA','EXAMPLE','NOTE','SUMMARY'].forEach(m => {
+    (data[m]||[]).forEach(t => block += `${m}: ${t}\n`);
+  });
+  return block;
+}
+
+async function askTutor(sName,tName,stName, presetQuestion){
+  const inputEl = document.getElementById('tutorInput');
+  const question = presetQuestion || (inputEl && inputEl.value.trim());
+  const answerEl = document.getElementById('tutorAnswer');
+  if(!question){ if(answerEl) answerEl.innerHTML = '<div class="gen-status">Type a question first.</div>'; return; }
+  if(!geminiConfig.apiKey){ if(answerEl) answerEl.innerHTML = '<div class="gen-status">Add your Gemini API key in Settings first.</div>'; return; }
+  if(answerEl) answerEl.innerHTML = '<div class="gen-status">Thinking…</div>';
+  try{
+    const context = getSubtopicContentContext(sName,tName,stName);
+    const prompt = `You are a study tutor helping a student with "${stName}" (part of ${tName}, in ${sName}).
+Answer using ONLY the study material below. If the material does not cover the question, say so instead of inventing facts.
+Keep it concise and clear.
+
+STUDY MATERIAL:
+${context}
+
+STUDENT'S QUESTION:
+${question}`;
+    const raw = await geminiGenerateWithFallback(prompt, (msg) => { if(answerEl) answerEl.innerHTML = `<div class="gen-status">${escapeHtml(msg)}</div>`; });
+    if(answerEl) answerEl.innerHTML = `<div class="tutor-answer">${escapeHtml(raw.trim())}</div>`;
+  } catch(e){
+    if(answerEl) answerEl.innerHTML = `<div class="gen-status">Failed: ${escapeHtml(e.message)}</div>`;
+  }
+}
+
+function rate(sName, tName, stName, value){
+  const key = progressKey(sName,tName,stName);
+  progress[key] = value;
+  saveProgress(progress);
+  renderCoursePage();
+}
+
+// TABS
+document.getElementById('kebabBtn').onclick = (e) => {
+  e.stopPropagation();
+  document.getElementById('kebabMenu').classList.toggle('open');
+};
+document.addEventListener('click', () => {
+  document.getElementById('kebabMenu').classList.remove('open');
+});
+function closeKebab(){ document.getElementById('kebabMenu').classList.remove('open'); }
+
+document.querySelectorAll('nav.tabs button').forEach(btn => {
+  btn.onclick = () => {
+    switchTab(btn.dataset.view);
+    if(btn.dataset.view === 'search') renderSearchResults('');
+    if(btn.dataset.view === 'practice') renderPracticeTab();
+  };
+});
+
+function switchTab(name){
+  document.querySelectorAll('nav.tabs button').forEach(b => {
+    b.classList.toggle('active', b.dataset.view === name);
+  });
+  document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+  document.getElementById('view-' + name).classList.add('active');
+}
+
+// ---------- PRACTICE / WRITTEN TEST ----------
+let practiceState = { level: 'courses', subject: null, mode: null, deadline: null, timerHandle: null, submitted: false };
+
+function loadTestAttempts(){
+  try{ return JSON.parse(localStorage.getItem('codex-test-attempts')) || {}; }
+  catch(e){ return {}; }
+}
+function saveTestAttempts(t){ localStorage.setItem('codex-test-attempts', JSON.stringify(t)); }
+let testAttempts = loadTestAttempts();
+
+function getCourseQuestions(sName){
+  const subj = library.subjects[sName];
+  let qs = [];
+  if(!subj) return qs;
+  Object.entries(subj.topics).forEach(([tName, topic]) => {
+    Object.entries(topic.subtopics).forEach(([stName, st]) => {
+      (st.data['PASTQUESTION']||[]).forEach((q, i) => {
+        qs.push({ tName, stName, q, wKey: `${progressKey(sName,tName,stName)}::${i}` });
+      });
+    });
+  });
+  return qs;
+}
+
+function loadGeneratedQuestions(){
+  try{ return JSON.parse(localStorage.getItem('codex-generated-questions')) || {}; }
+  catch(e){ return {}; }
+}
+function saveGeneratedQuestions(g){ localStorage.setItem('codex-generated-questions', JSON.stringify(g)); }
+let generatedQuestions = loadGeneratedQuestions();
+
+function getCourseContentContext(sName, maxChars, onlyKeys){
+  maxChars = maxChars || 6000;
+  const subj = library.subjects[sName];
+  let parts = [];
+  Object.entries(subj.topics).forEach(([tName, topic]) => {
+    Object.entries(topic.subtopics).forEach(([stName, st]) => {
+      if(onlyKeys && !onlyKeys.has(progressKey(sName,tName,stName))) return;
+      let block = `Topic: ${tName} | Subtopic: ${stName}\n`;
+      ['DEFINITION','EXPLANATION','FORMULA','EXAMPLE','NOTE','SUMMARY'].forEach(m => {
+        (st.data[m]||[]).forEach(t => block += `${m}: ${t}\n`);
+      });
+      parts.push(block);
+    });
+  });
+  let joined = parts.join('\n');
+  if(joined.length > maxChars) joined = joined.slice(0, maxChars);
+  return joined;
+}
+
+async function generateMoreQuestions(sName){
+  const btn = document.getElementById('genMoreBtn');
+  const statusEl = document.getElementById('genStatus');
+  const countInput = document.getElementById('genCount');
+  const count = Math.max(1, Math.min(30, parseInt((countInput && countInput.value) || '10', 10) || 10));
+  if(!geminiConfig.apiKey){
+    if(statusEl) statusEl.textContent = 'Add your Gemini API key in Settings first.';
+    return;
+  }
+  if(btn) btn.disabled = true;
+  if(statusEl) statusEl.textContent = 'Generating…';
+  try{
+    const context = getCourseContentContext(sName);
+    const prompt = `You are generating short-answer practice exam questions for a student studying "${sName}".
+Base the questions ONLY on the study material given below — do not introduce outside facts not present in it.
+Return ONLY a JSON array of exactly ${count} short-answer practice question strings, nothing else — no markdown formatting, no preamble, no explanation, just the JSON array.
+
+STUDY MATERIAL:
+${context}`;
+    const raw = await geminiGenerateWithFallback(prompt, (msg) => { if(statusEl) statusEl.textContent = msg; });
+    const cleaned = raw.trim().replace(/^```json\s*/i,'').replace(/^```\s*/,'').replace(/```\s*$/,'');
+    let arr;
+    try{ arr = JSON.parse(cleaned); }
+    catch(e){
+      const match = cleaned.match(/\[[\s\S]*\]/);
+      if(match) arr = JSON.parse(match[0]);
+      else throw new Error('Could not parse the response as a question list.');
+    }
+    if(!Array.isArray(arr) || arr.length === 0) throw new Error('No questions came back.');
+    if(!generatedQuestions[sName]) generatedQuestions[sName] = [];
+    arr.forEach(q => generatedQuestions[sName].push(String(q)));
+    saveGeneratedQuestions(generatedQuestions);
+    renderPracticeTab();
+  } catch(e){
+    if(statusEl) statusEl.textContent = 'Failed: ' + e.message;
+    if(btn) btn.disabled = false;
+  }
+}
+
+function renderPracticeTab(){
+  const el = document.getElementById('view-practice');
+  if(practiceState.level === 'courses') el.innerHTML = renderPracticeCourseList();
+  else if(practiceState.level === 'mode') el.innerHTML = renderModeSelect();
+  else if(practiceState.level === 'setup') el.innerHTML = renderTestSetup();
+  else if(practiceState.level === 'questions') el.innerHTML = renderQuestionRun();
+  else if(practiceState.level === 'cbt-setup') el.innerHTML = renderCbtSetup();
+  else if(practiceState.level === 'cbt-running') el.innerHTML = renderCbtQuestion();
+  else if(practiceState.level === 'cbt-review') el.innerHTML = renderCbtReview();
+  else if(practiceState.level === 'cram-setup') el.innerHTML = renderCramSetup();
+  else if(practiceState.level === 'cram-plan') el.innerHTML = renderCramPlan();
+}
+
+function renderPracticeCourseList(){
+  const subjects = Object.keys(library.subjects);
+  if(subjects.length === 0){
+    return `<div class="empty"><div class="big">No courses yet</div><p>Import a course first.</p></div>`;
+  }
+  let html = `<div class="course-name" style="margin-bottom:16px;">Practice</div>`;
+  subjects.forEach(sName => {
+    const count = getCourseQuestions(sName).length;
+    html += `<div class="subject-card" onclick="selectPracticeCourse('${escAttr(sName)}')">
+      <div class="subject-head">
+        <div class="name">${escapeHtml(sName)}</div>
+        <div style="display:flex; align-items:center;">
+          <div class="count">${count} questions</div>
+          <div class="arrow">›</div>
+        </div>
+      </div>
+    </div>`;
+  });
+  return html;
+}
+
+function selectPracticeCourse(sName){
+  practiceState.subject = sName;
+  practiceState.level = 'mode';
+  renderPracticeTab();
+}
+
+function renderModeSelect(){
+  const sName = practiceState.subject;
+  const qCount = getCourseQuestions(sName).length;
+  const weak = getWeakSubtopics(sName);
+
+  let weakHtml = '';
+  if(weak.length > 0){
+    weakHtml = `<div class="tutor-section" style="margin-top:0; border-top:none; padding-top:0; margin-bottom:20px;">
+      <div class="section-label" style="margin-top:0;">Weak topics</div>
+      ${weak.slice(0,5).map(w => `<div class="subtopic-row" style="padding:8px 10px;"><div class="name">${escapeHtml(w.tName)} / ${escapeHtml(w.stName)}</div></div>`).join('')}
+      <button class="btn secondary" style="width:100%; margin-top:10px;" onclick="generateWeakTopicPractice('${escAttr(sName)}')">Generate practice for weak topics</button>
+      <div class="gen-status" id="weakGenStatus"></div>
+    </div>`;
+  }
+
+  return `<div class="course-top">
+      <button class="back-btn" onclick="practiceState.level='courses'; renderPracticeTab();">‹ Practice</button>
+    </div>
+    <div class="course-name" style="margin-bottom:16px;">${escapeHtml(sName)}</div>
+    ${weakHtml}
+    <div class="mode-card" onclick="choosePracticeMode('practice')">
+      <div class="mode-title">Practice</div>
+      <div class="mode-desc">No timer. Answer ${qCount} question${qCount===1?'':'s'} at your own pace. Autosaves.</div>
+    </div>
+    <div class="mode-card" onclick="choosePracticeMode('test')">
+      <div class="mode-title">Written Test</div>
+      <div class="mode-desc">Set a duration. Timed. Submit locks your answers.</div>
+    </div>
+    <div class="mode-card" onclick="choosePracticeMode('cbt')">
+      <div class="mode-title">CBT Exam</div>
+      <div class="mode-desc">Multiple choice, timed, one question at a time. AI-generated. Auto-graded.</div>
+    </div>
+    <div class="mode-card" onclick="choosePracticeMode('cram')">
+      <div class="mode-title">Cram Planner</div>
+      <div class="mode-desc">Tell it how much time you have left. It prioritizes what to study.</div>
+    </div>`;
+}
+
+async function generateWeakTopicPractice(sName){
+  const statusEl = document.getElementById('weakGenStatus');
+  if(!geminiConfig.apiKey){ if(statusEl) statusEl.textContent = 'Add your Gemini API key in Settings first.'; return; }
+  if(statusEl) statusEl.textContent = 'Generating…';
+  try{
+    const weak = getWeakSubtopics(sName);
+    const keys = new Set(weak.map(w => w.key));
+    const context = getCourseContentContext(sName, 6000, keys);
+    const prompt = `You are generating short-answer practice questions for a student studying "${sName}", focused specifically on their weakest topics.
+Base the questions ONLY on the study material given below.
+Return ONLY a JSON array of 8 short-answer practice question strings, nothing else — no markdown, no preamble.
+
+STUDY MATERIAL:
+${context}`;
+    const raw = await geminiGenerateWithFallback(prompt, (msg) => { if(statusEl) statusEl.textContent = msg; });
+    const cleaned = raw.trim().replace(/^```json\s*/i,'').replace(/^```\s*/,'').replace(/```\s*$/,'');
+    let arr;
+    try{ arr = JSON.parse(cleaned); }
+    catch(e){
+      const match = cleaned.match(/\[[\s\S]*\]/);
+      if(match) arr = JSON.parse(match[0]);
+      else throw new Error('Could not parse the response.');
+    }
+    if(!generatedQuestions[sName]) generatedQuestions[sName] = [];
+    arr.forEach(q => generatedQuestions[sName].push(String(q)));
+    saveGeneratedQuestions(generatedQuestions);
+    choosePracticeMode('practice');
+  } catch(e){
+    if(statusEl) statusEl.textContent = 'Failed: ' + e.message;
+  }
+}
+
+function choosePracticeMode(mode){
+  practiceState.mode = mode;
+  if(mode === 'practice'){
+    practiceState.level = 'questions';
+    practiceState.submitted = false;
+    practiceState.deadline = null;
+  } else if(mode === 'test'){
+    practiceState.level = 'setup';
+  } else if(mode === 'cbt'){
+    practiceState.level = 'cbt-setup';
+  } else if(mode === 'cram'){
+    practiceState.level = 'cram-setup';
+  }
+  renderPracticeTab();
+}
+
+function renderTestSetup(){
+  const sName = practiceState.subject;
+  const qCount = getCourseQuestions(sName).length;
+  const suggested = Math.max(5, qCount * 3);
+  return `<div class="course-top">
+      <button class="back-btn" onclick="practiceState.level='mode'; renderPracticeTab();">‹ ${escapeHtml(sName)}</button>
+    </div>
+    <div class="course-name" style="margin-bottom:10px;">Written Test</div>
+    <p style="color:var(--muted); font-size:13.5px; line-height:1.5;">${qCount} question${qCount===1?'':'s'} from ${escapeHtml(sName)}. Set a duration, then start.</p>
+    <div class="duration-row">
+      <input type="number" id="testDuration" value="${suggested}" min="1">
+      <span style="color:var(--muted); font-size:13px;">minutes</span>
+    </div>
+    <button class="btn" onclick="startTest()" style="width:100%;">Start Test</button>`;
+}
+
+function startTest(){
+  const minutes = parseInt(document.getElementById('testDuration').value, 10) || 10;
+  practiceState.deadline = Date.now() + minutes * 60000;
+  practiceState.submitted = false;
+  practiceState.level = 'questions';
+  renderPracticeTab();
+  practiceState.timerHandle = setInterval(tickTimer, 1000);
+}
+
+function tickTimer(){
+  const clockEl = document.getElementById('testClock');
+  if(!clockEl){ clearInterval(practiceState.timerHandle); return; }
+  const remaining = practiceState.deadline - Date.now();
+  if(remaining <= 0){
+    clockEl.textContent = '00:00';
+    submitTest();
+    return;
+  }
+  const mins = Math.floor(remaining / 60000);
+  const secs = Math.floor((remaining % 60000) / 1000);
+  clockEl.textContent = `${String(mins).padStart(2,'0')}:${String(secs).padStart(2,'0')}`;
+  clockEl.classList.toggle('low', remaining < 60000);
+}
+
+function renderQuestionRun(){
+  const sName = practiceState.subject;
+  const isTest = practiceState.mode === 'test';
+  const questions = getCourseQuestions(sName);
+  const answers = isTest ? (testAttempts[sName]?.answers || {}) : written;
+  const locked = isTest && practiceState.submitted;
+
+  let topBar = '';
+  if(isTest){
+    topBar = `<div class="timer-bar">
+      <span class="qcount">${questions.length} questions</span>
+      <span class="clock" id="testClock">--:--</span>
+    </div>`;
+  } else {
+    topBar = `<div class="course-top">
+      <button class="back-btn" onclick="practiceState.level='mode'; renderPracticeTab();">‹ ${escapeHtml(sName)}</button>
+    </div>
+    <div class="course-name" style="margin-bottom:16px;">Practice: ${escapeHtml(sName)}</div>`;
+  }
+
+  let qHtml = questions.map((item, i) => {
+    const saved = answers[item.wKey] || '';
+    return `<div class="question-block">
+      <div class="qmeta">${escapeHtml(item.tName)} / ${escapeHtml(item.stName)}</div>
+      <div class="qtext">${i+1}. ${escapeHtml(item.q)}</div>
+      <textarea data-wkey="${escAttr(item.wKey)}" placeholder="Write your answer…" ${locked?'disabled':''} onchange="saveAnswer('${escAttr(item.wKey)}', this.value)">${escapeHtml(saved)}</textarea>
+      ${!locked ? `<button class="btn secondary small" style="margin-top:8px;" onclick="gradeAnswer(this, '${escAttr(sName)}', '${escAttr(item.tName)}', '${escAttr(item.stName)}')">Grade with AI</button>
+      <div class="grade-result gen-status"></div>` : ''}
+    </div>`;
+  }).join('');
+
+  if(questions.length === 0 && isTest){
+    qHtml = `<div class="empty" style="padding:20px 10px;"><p>No #PASTQUESTION content found in this course yet.</p></div>`;
+  }
+
+  let genHtml = '';
+  if(!isTest){
+    const genQs = generatedQuestions[sName] || [];
+    if(genQs.length > 0){
+      genHtml += genQs.map((q, i) => {
+        const wKey = `gen::${sName}::${i}`;
+        const saved = written[wKey] || '';
+        return `<div class="question-block">
+          <div class="qmeta">AI-GENERATED<span class="ai-badge">extra practice</span></div>
+          <div class="qtext">${escapeHtml(q)}</div>
+          <textarea data-wkey="${escAttr(wKey)}" placeholder="Write your answer…" onchange="saveAnswer('${escAttr(wKey)}', this.value)">${escapeHtml(saved)}</textarea>
+          <button class="btn secondary small" style="margin-top:8px;" onclick="gradeAnswer(this, '${escAttr(sName)}', null, null)">Grade with AI</button>
+          <div class="grade-result gen-status"></div>
+        </div>`;
+      }).join('');
+    }
+    if(questions.length === 0 && genQs.length === 0){
+      qHtml = `<div class="empty" style="padding:20px 10px;"><p>No #PASTQUESTION content yet. Generate some with AI below.</p></div>`;
+    }
+    genHtml += `<div class="gen-more-row">
+      <div class="duration-row" style="margin:0 0 10px;">
+        <input type="number" id="genCount" value="10" min="1" max="30">
+        <span style="color:var(--muted); font-size:13px;">questions to generate</span>
+      </div>
+      <button class="btn secondary" id="genMoreBtn" style="width:100%;" onclick="generateMoreQuestions('${escAttr(sName)}')">Generate Practice Set</button>
+      <div class="gen-status" id="genStatus"></div>
+    </div>`;
+  }
+
+  let bottomBar = '';
+  if(isTest && !locked){
+    bottomBar = `<button class="btn" onclick="submitTest()" style="width:100%; margin-top:6px;">Submit Test</button>`;
+  } else if(isTest && locked){
+    const attempt = testAttempts[sName];
+    const answeredCount = Object.values(attempt.answers).filter(a => a && a.trim()).length;
+    bottomBar = `<div class="card" style="text-align:center;">
+      <div style="font-family:'Spectral',serif; font-size:16px; margin-bottom:4px;">Test submitted</div>
+      <div style="color:var(--muted); font-size:12.5px;">${answeredCount} of ${questions.length} answered</div>
+    </div>`;
+  }
+
+  return topBar + qHtml + genHtml + bottomBar;
+}
+
+function saveAnswer(wKey, value){
+  if(practiceState.mode === 'test'){
+    const sName = practiceState.subject;
+    if(!testAttempts[sName]) testAttempts[sName] = { answers: {} };
+    testAttempts[sName].answers[wKey] = value;
+    saveTestAttempts(testAttempts);
+  } else {
+    written[wKey] = value;
+    saveWritten(written);
+  }
+}
+
+async function gradeAnswer(btn, sName, tName, stName){
+  const block = btn.closest('.question-block');
+  const ta = block.querySelector('textarea');
+  const qtextEl = block.querySelector('.qtext');
+  const question = qtextEl.textContent.replace(/^\d+\.\s*/, '');
+  const answer = ta.value.trim();
+  const resultEl = block.querySelector('.grade-result');
+  if(!answer){ resultEl.textContent = 'Write an answer first.'; return; }
+  if(!geminiConfig.apiKey){ resultEl.textContent = 'Add your Gemini API key in Settings first.'; return; }
+  btn.disabled = true;
+  resultEl.textContent = 'Grading…';
+  try{
+    const context = (tName && stName) ? getSubtopicContentContext(sName,tName,stName) : getCourseContentContext(sName);
+    const prompt = `You are grading a student's written exam answer.
+Question: ${question}
+Student's answer: ${answer}
+Grade using ONLY the study material below as the source of truth — do not use outside knowledge.
+Respond in exactly this plain-text format, no markdown:
+VERDICT: [Correct / Partially Correct / Incorrect]
+FEEDBACK: [one or two specific sentences]
+
+STUDY MATERIAL:
+${context}`;
+    const raw = await geminiGenerateWithFallback(prompt, (msg) => { resultEl.textContent = msg; });
+    resultEl.innerHTML = `<div class="tutor-answer" style="margin-top:8px;">${escapeHtml(raw.trim())}</div>`;
+  } catch(e){
+    resultEl.textContent = 'Failed: ' + e.message;
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+function submitTest(){
+  clearInterval(practiceState.timerHandle);
+  practiceState.submitted = true;
+  const sName = practiceState.subject;
+  if(!testAttempts[sName]) testAttempts[sName] = { answers: {} };
+  testAttempts[sName].submittedAt = Date.now();
+  saveTestAttempts(testAttempts);
+  renderPracticeTab();
+}
+
+// ---------- CBT EXAM (AI-generated multiple choice, classic one-at-a-time flow) ----------
+function loadCbtSets(){
+  try{ return JSON.parse(localStorage.getItem('codex-cbt-sets')) || {}; }
+  catch(e){ return {}; }
+}
+function saveCbtSets(s){ localStorage.setItem('codex-cbt-sets', JSON.stringify(s)); }
+let cbtSets = loadCbtSets();
+
+let cbtRun = { questions: [], currentIndex: 0, answers: {}, deadline: null, timerHandle: null, submitted: false };
+
+function renderCbtSetup(){
+  const sName = practiceState.subject;
+  const qCount = getCourseQuestions(sName).length;
+  const existing = cbtSets[sName];
+  return `<div class="course-top">
+      <button class="back-btn" onclick="practiceState.level='mode'; renderPracticeTab();">‹ ${escapeHtml(sName)}</button>
+    </div>
+    <div class="course-name" style="margin-bottom:10px;">CBT Exam</div>
+    <p style="color:var(--muted); font-size:13.5px; line-height:1.5;">AI builds a fixed multiple-choice set from ${escapeHtml(sName)}'s content (${qCount} written question${qCount===1?'':'s'} on file, but this generates fresh MCQs from all filed material, not just those). Choose how many questions and how long, then it's graded automatically at the end.</p>
+    <div class="duration-row">
+      <input type="number" id="cbtCount" value="10" min="1" max="30">
+      <span style="color:var(--muted); font-size:13px;">questions</span>
+    </div>
+    <div class="duration-row">
+      <input type="number" id="cbtDuration" value="15" min="1">
+      <span style="color:var(--muted); font-size:13px;">minutes</span>
+    </div>
+    ${existing ? `<p style="font-size:12px; color:var(--teal); margin-bottom:10px;">${existing.questions.length} questions saved offline from last time.</p>` : ''}
+    <button class="btn" id="cbtGenBtn" onclick="generateCbtSet('${escAttr(sName)}')" style="width:100%;">Generate &amp; Start</button>
+    ${existing ? `<button class="btn secondary" style="width:100%; margin-top:8px;" onclick="startCbtRun(cbtSets['${escAttr(sName)}'].questions, document.getElementById('cbtDuration').value)">Start Saved Set (offline)</button>` : ''}
+    <div class="gen-status" id="cbtGenStatus"></div>`;
+}
+
+async function generateCbtSet(sName){
+  const btn = document.getElementById('cbtGenBtn');
+  const statusEl = document.getElementById('cbtGenStatus');
+  const count = Math.max(1, Math.min(30, parseInt(document.getElementById('cbtCount').value, 10) || 10));
+  const minutes = Math.max(1, parseInt(document.getElementById('cbtDuration').value, 10) || 15);
+  if(!geminiConfig.apiKey){
+    if(statusEl) statusEl.textContent = 'Add your Gemini API key in Settings first.';
+    return;
+  }
+  if(btn) btn.disabled = true;
+  if(statusEl) statusEl.textContent = 'Generating…';
+  try{
+    const context = getCourseContentContext(sName);
+    const prompt = `You are generating a multiple-choice exam for a student studying "${sName}".
+Base every question ONLY on the study material given below — do not introduce outside facts not present in it.
+Return ONLY a JSON array of exactly ${count} objects, nothing else — no markdown, no preamble.
+Each object must have exactly these fields:
+- "question": the question text
+- "options": an array of exactly 4 answer strings
+- "correctIndex": the 0-based index (0-3) of the correct option in "options"
+- "explanation": one sentence explaining why that answer is correct
+- "topic": the exact Topic name from the material this question is drawn from
+- "subtopic": the exact Subtopic name from the material this question is drawn from
+
+STUDY MATERIAL:
+${context}`;
+    const raw = await geminiGenerateWithFallback(prompt, (msg) => { if(statusEl) statusEl.textContent = msg; });
+    const cleaned = raw.trim().replace(/^```json\s*/i,'').replace(/^```\s*/,'').replace(/```\s*$/,'');
+    let arr;
+    try{ arr = JSON.parse(cleaned); }
+    catch(e){
+      const match = cleaned.match(/\[[\s\S]*\]/);
+      if(match) arr = JSON.parse(match[0]);
+      else throw new Error('Could not parse the response as a question set.');
+    }
+    if(!Array.isArray(arr) || arr.length === 0) throw new Error('No questions came back.');
+    const cleanQs = arr.filter(q => q && Array.isArray(q.options) && q.options.length === 4 && typeof q.correctIndex === 'number');
+    if(cleanQs.length === 0) throw new Error('Response did not match the expected question format.');
+    cbtSets[sName] = { questions: cleanQs, generatedAt: Date.now() };
+    saveCbtSets(cbtSets);
+    startCbtRun(cleanQs, minutes);
+  } catch(e){
+    if(statusEl) statusEl.textContent = 'Failed: ' + e.message;
+    if(btn) btn.disabled = false;
+  }
+}
+
+function startCbtRun(questions, minutes){
+  cbtRun = {
+    questions: questions,
+    currentIndex: 0,
+    answers: {},
+    deadline: Date.now() + (parseFloat(minutes) || 15) * 60000,
+    timerHandle: null,
+    submitted: false
+  };
+  practiceState.level = 'cbt-running';
+  renderPracticeTab();
+  cbtRun.timerHandle = setInterval(tickCbtTimer, 1000);
+}
+
+function tickCbtTimer(){
+  const clockEl = document.getElementById('cbtClock');
+  if(!clockEl){ clearInterval(cbtRun.timerHandle); return; }
+  const remaining = cbtRun.deadline - Date.now();
+  if(remaining <= 0){
+    clockEl.textContent = '00:00';
+    submitCbtExam();
+    return;
+  }
+  const mins = Math.floor(remaining / 60000);
+  const secs = Math.floor((remaining % 60000) / 1000);
+  clockEl.textContent = `${String(mins).padStart(2,'0')}:${String(secs).padStart(2,'0')}`;
+  clockEl.classList.toggle('low', remaining < 60000);
+}
+
+function renderCbtQuestion(){
+  const q = cbtRun.questions[cbtRun.currentIndex];
+  const total = cbtRun.questions.length;
+  const idx = cbtRun.currentIndex;
+  const selected = cbtRun.answers[idx];
+
+  const optionsHtml = q.options.map((opt, i) => {
+    const letter = String.fromCharCode(65 + i);
+    const isSelected = selected === i;
+    return `<div class="subtopic-row" style="background:${isSelected ? 'var(--paper)' : 'transparent'}; border:1px solid ${isSelected ? 'var(--brass)' : 'var(--line)'}; border-radius:8px; margin-bottom:8px; padding:12px;" onclick="selectCbtOption(${i})">
+      <div class="name"><strong style="color:${isSelected?'var(--brass)':'var(--muted)'}; margin-right:8px;">${letter}</strong>${escapeHtml(opt)}</div>
+    </div>`;
+  }).join('');
+
+  return `<div class="timer-bar">
+      <span class="qcount">Question ${idx+1} of ${total}</span>
+      <span class="clock" id="cbtClock">--:--</span>
+    </div>
+    <div class="qtext" style="font-size:16px; margin-bottom:14px;">${escapeHtml(q.question)}</div>
+    ${optionsHtml}
+    <div class="file-row" style="margin-top:16px;">
+      <button class="btn secondary" style="flex:1;" onclick="cbtNav(-1)" ${idx===0?'disabled':''}>‹ Previous</button>
+      ${idx === total-1
+        ? `<button class="btn" style="flex:1;" onclick="submitCbtExam()">Submit Exam</button>`
+        : `<button class="btn" style="flex:1;" onclick="cbtNav(1)">Next ›</button>`}
+    </div>`;
+}
+
+function selectCbtOption(i){
+  cbtRun.answers[cbtRun.currentIndex] = i;
+  renderPracticeTab();
+}
+
+function cbtNav(delta){
+  cbtRun.currentIndex = Math.max(0, Math.min(cbtRun.questions.length-1, cbtRun.currentIndex + delta));
+  renderPracticeTab();
+}
+
+function loadWeaknessLog(){
+  try{ return JSON.parse(localStorage.getItem('codex-weakness-log')) || {}; }
+  catch(e){ return {}; }
+}
+function saveWeaknessLog(w){ localStorage.setItem('codex-weakness-log', JSON.stringify(w)); }
+let weaknessLog = loadWeaknessLog();
+
+function submitCbtExam(){
+  clearInterval(cbtRun.timerHandle);
+  cbtRun.submitted = true;
+  const sName = practiceState.subject;
+  cbtRun.questions.forEach((q, i) => {
+    if(!q.topic || !q.subtopic) return;
+    const key = progressKey(sName, q.topic, q.subtopic);
+    if(!weaknessLog[key]) weaknessLog[key] = { right: 0, wrong: 0 };
+    if(cbtRun.answers[i] === q.correctIndex) weaknessLog[key].right++;
+    else weaknessLog[key].wrong++;
+  });
+  saveWeaknessLog(weaknessLog);
+  practiceState.level = 'cbt-review';
+  renderPracticeTab();
+}
+
+function getWeakSubtopics(sName){
+  const subj = library.subjects[sName];
+  if(!subj) return [];
+  let weak = [];
+  Object.entries(subj.topics).forEach(([tName, topic]) => {
+    Object.entries(topic.subtopics).forEach(([stName, st]) => {
+      const key = progressKey(sName, tName, stName);
+      const rating = progress[key];
+      const w = weaknessLog[key];
+      let score = 0;
+      if(rating === 'lost') score += 2;
+      else if(rating === 'kinda') score += 1;
+      if(w && (w.right + w.wrong) > 0){
+        score += (w.wrong / (w.right + w.wrong)) * 2;
+      }
+      if(score > 0) weak.push({ tName, stName, key, score });
+    });
+  });
+  weak.sort((a,b) => b.score - a.score);
+  return weak;
+}
+
+function renderCbtReview(){
+  const questions = cbtRun.questions;
+  const total = questions.length;
+  let correctCount = 0;
+  const rows = questions.map((q, i) => {
+    const chosen = cbtRun.answers[i];
+    const isCorrect = chosen === q.correctIndex;
+    if(isCorrect) correctCount++;
+    const chosenText = (chosen !== undefined) ? q.options[chosen] : '(not answered)';
+    return `<div class="question-block">
+      <div class="qmeta">Question ${i+1}: ${isCorrect ? 'Correct' : 'Incorrect'}</div>
+      <div class="qtext">${escapeHtml(q.question)}</div>
+      <p style="font-size:13.5px; margin:6px 0; color:${isCorrect?'#5a9c6e':'var(--danger)'};">Your answer: ${escapeHtml(chosenText)}</p>
+      ${!isCorrect ? `<p style="font-size:13.5px; margin:6px 0; color:var(--brass);">Correct answer: ${escapeHtml(q.options[q.correctIndex])}</p>` : ''}
+      <p style="font-size:12.5px; color:var(--muted); line-height:1.5;">${escapeHtml(q.explanation||'')}</p>
+    </div>`;
+  }).join('');
+
+  const pct = total > 0 ? Math.round((correctCount/total)*100) : 0;
+  return `<div class="course-top">
+      <button class="back-btn" onclick="practiceState.level='mode'; renderPracticeTab();">‹ ${escapeHtml(practiceState.subject)}</button>
+    </div>
+    <div class="card" style="text-align:center; margin-bottom:16px;">
+      <div style="font-family:'Spectral',serif; font-size:26px; font-weight:700; color:var(--brass);">${pct}%</div>
+      <div style="color:var(--muted); font-size:13px;">${correctCount} of ${total} correct</div>
+    </div>
+    ${rows}`;
+}
+
+// ---------- CRAM PLANNER ----------
+let cramPlan = { text: '', hours: null };
+
+function renderCramSetup(){
+  const sName = practiceState.subject;
+  return `<div class="course-top">
+      <button class="back-btn" onclick="practiceState.level='mode'; renderPracticeTab();">‹ ${escapeHtml(sName)}</button>
+    </div>
+    <div class="course-name" style="margin-bottom:10px;">Cram Planner</div>
+    <p style="color:var(--muted); font-size:13.5px; line-height:1.5;">Tell it how many hours you have before the exam. It prioritizes high-yield topics over full mastery, based on this course's content and your weak topics.</p>
+    <div class="duration-row">
+      <input type="number" id="cramHours" value="12" min="1">
+      <span style="color:var(--muted); font-size:13px;">hours left</span>
+    </div>
+    <button class="btn" id="cramGenBtn" onclick="generateCramPlan('${escAttr(sName)}')" style="width:100%;">Build My Plan</button>
+    <div class="gen-status" id="cramGenStatus"></div>`;
+}
+
+async function generateCramPlan(sName){
+  const btn = document.getElementById('cramGenBtn');
+  const statusEl = document.getElementById('cramGenStatus');
+  const hours = Math.max(1, parseFloat(document.getElementById('cramHours').value) || 12);
+  if(!geminiConfig.apiKey){ if(statusEl) statusEl.textContent = 'Add your Gemini API key in Settings first.'; return; }
+  if(btn) btn.disabled = true;
+  if(statusEl) statusEl.textContent = 'Building plan…';
+  try{
+    const context = getCourseContentContext(sName);
+    const weak = getWeakSubtopics(sName);
+    const weakList = weak.slice(0,8).map(w => `${w.tName} / ${w.stName}`).join(', ') || 'none flagged yet';
+    const prompt = `You are an exam-prep strategist. A student has ${hours} hours left before their exam on "${sName}".
+Their known weak topics (from self-checks and past quiz results): ${weakList}.
+Base everything ONLY on the study material below.
+The goal is NOT full mastery — it's maximizing score with the time left. Write a plan with these sections, in plain text (no markdown symbols):
+
+HIGH-YIELD TOPICS TO FOCUS ON
+COMMON MISTAKES TO AVOID
+QUICK-FIRE FACTS TO MEMORIZE
+A SIMPLE TIME BREAKDOWN FOR THE ${hours} HOURS
+
+Keep it concise and actionable, not a full re-teaching of the material.
+
+STUDY MATERIAL:
+${context}`;
+    const raw = await geminiGenerateWithFallback(prompt, (msg) => { if(statusEl) statusEl.textContent = msg; });
+    cramPlan = { text: raw.trim(), hours };
+    practiceState.level = 'cram-plan';
+    renderPracticeTab();
+  } catch(e){
+    if(statusEl) statusEl.textContent = 'Failed: ' + e.message;
+    if(btn) btn.disabled = false;
+  }
+}
+
+function renderCramPlan(){
+  return `<div class="course-top">
+      <button class="back-btn" onclick="practiceState.level='cram-setup'; renderPracticeTab();">‹ Cram Planner</button>
+    </div>
+    <div class="course-name" style="margin-bottom:6px;">${cramPlan.hours}-Hour Plan</div>
+    <div class="read-page" style="white-space:pre-wrap;">${escapeHtml(cramPlan.text)}</div>`;
+}
+
+// ---------- GEMINI (auto-detects a working model, no hardcoded name) ----------
+function loadGeminiConfig(){
+  try{ return JSON.parse(localStorage.getItem('codex-gemini-config')) || {apiKey:'', models:[], preferredModel:null}; }
+  catch(e){ return {apiKey:'', models:[], preferredModel:null}; }
+}
+function saveGeminiConfig(cfg){ localStorage.setItem('codex-gemini-config', JSON.stringify(cfg)); }
+let geminiConfig = loadGeminiConfig();
+
+async function geminiListModels(apiKey){
+  const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}`);
+  if(!res.ok) throw new Error('Could not reach Gemini (status ' + res.status + '). Check the key.');
+  const data = await res.json();
+  const names = (data.models||[])
+    .filter(m => (m.supportedGenerationMethods||[]).includes('generateContent'))
+    .map(m => m.name.replace('models/',''));
+  names.sort((a,b) => {
+    const score = n => (n.includes('flash') ? 0 : 1) + (n.includes('lite') ? -0.5 : 0);
+    return score(a) - score(b);
+  });
+  return names;
+}
+
+async function geminiCallGenerate(apiKey, model, prompt){
+  const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`, {
+    method: 'POST',
+    headers: {'Content-Type':'application/json'},
+    body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] })
+  });
+  if(!res.ok) throw new Error(model + ' failed (status ' + res.status + ')');
+  const data = await res.json();
+  const text = (data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts || [])
+    .map(p => p.text || '').join('');
+  if(!text) throw new Error(model + ' returned no usable content');
+  return text;
+}
+
+async function geminiGenerateWithFallback(prompt, onProgress){
+  const apiKey = geminiConfig.apiKey;
+  if(!apiKey) throw new Error('No Gemini API key. Add one in Settings.');
+  let candidates = (geminiConfig.models && geminiConfig.models.length) ? [...geminiConfig.models] : await geminiListModels(apiKey);
+  if(geminiConfig.preferredModel && candidates.includes(geminiConfig.preferredModel)){
+    candidates = [geminiConfig.preferredModel, ...candidates.filter(m => m !== geminiConfig.preferredModel)];
+  }
+  if(candidates.length === 0) throw new Error('No models on this key support generateContent.');
+  geminiConfig.models = candidates;
+  saveGeminiConfig(geminiConfig);
+
+  let lastErr = null;
+  for(const model of candidates){
+    try{
+      if(onProgress) onProgress('Trying ' + model + '…');
+      const text = await geminiCallGenerate(apiKey, model, prompt);
+      geminiConfig.preferredModel = model;
+      saveGeminiConfig(geminiConfig);
+      return text;
+    } catch(e){
+      lastErr = e;
+    }
+  }
+  throw new Error('Every available model failed. ' + (lastErr ? lastErr.message : ''));
+}
+
+document.getElementById('saveGeminiKey').onclick = async () => {
+  const key = document.getElementById('geminiKeyInput').value.trim();
+  const statusEl = document.getElementById('geminiStatus');
+  if(!key){ statusEl.textContent = 'Paste a key first.'; statusEl.className = 'status error'; return; }
+  geminiConfig.apiKey = key;
+  geminiConfig.models = [];
+  geminiConfig.preferredModel = null;
+  saveGeminiConfig(geminiConfig);
+  statusEl.textContent = 'Checking which models this key can use…';
+  statusEl.className = 'status';
+  try{
+    const models = await geminiListModels(key);
+    geminiConfig.models = models;
+    saveGeminiConfig(geminiConfig);
+    statusEl.textContent = models.length
+      ? `Connected. ${models.length} usable model${models.length===1?'':'s'} found.`
+      : 'Connected, but no models on this key support generateContent.';
+  } catch(e){
+    statusEl.textContent = 'Could not connect: ' + e.message;
+    statusEl.className = 'status error';
+  }
+};
+if(geminiConfig.apiKey){
+  document.getElementById('geminiKeyInput').value = geminiConfig.apiKey;
+}
+
+// IMPORT
+function setStatus(msg, isError){
+  const el = document.getElementById('importStatus');
+  el.textContent = msg;
+  el.className = 'status' + (isError ? ' error' : '');
+}
+
+document.getElementById('addPasted').onclick = () => {
+  const text = document.getElementById('pasteArea').value;
+  if(!text.trim()){ setStatus('Paste some structured text first.', true); return; }
+  try{
+    parseMarkerText(text);
+    renderLibrary();
+    setStatus('Added to library.');
+    document.getElementById('pasteArea').value = '';
+  } catch(e){
+    setStatus('Could not parse that text: ' + e.message, true);
+  }
+};
+
+document.getElementById('loadSample').onclick = () => {
+  document.getElementById('pasteArea').value =
+`#SUBJECT GLT102
+#TOPIC Mechanics
+#SUBTOPIC Velocity
+#DEFINITION Rate of change of displacement with respect to time. A vector quantity: has both magnitude and direction.
+#EXPLANATION Think of velocity as speed with a direction attached. Two cars can have the same speed but different velocities if they're heading different ways.
+#FORMULA v = d/t (displacement over time)
+#EXAMPLE A cyclist travels 150m north in 30s. v = 150/30 = 5 m/s, north.
+#PASTQUESTION Define velocity and explain how it differs from speed. Give one real-world example.
+#NOTE Common exam trap: students confuse speed (scalar) with velocity (vector) and lose marks for omitting direction.
+#SUMMARY Velocity = displacement ÷ time, always with direction.
+
+#SUBTOPIC Acceleration
+#DEFINITION Rate of change of velocity with respect to time.
+#FORMULA a = (v - u) / t
+#EXAMPLE A car speeds from 10 m/s to 30 m/s in 4s. a = (30-10)/4 = 5 m/s².
+#PASTQUESTION A body accelerates uniformly from rest to 20 m/s in 5 seconds. Calculate its acceleration.
+
+#TOPIC Waves
+#SUBTOPIC Wave Speed
+#FORMULA v = fλ (frequency × wavelength)
+#DEFINITION The distance a wave travels per unit time.
+#PASTQUESTION State the wave equation and define each term.`;
+  setStatus('Sample loaded. Tap "Add to Library" to import.');
+};
+
+document.getElementById('fileInput').onchange = async (e) => {
+  const file = e.target.files[0];
+  if(!file) return;
+  setStatus('Reading ' + file.name + '…');
+  try{
+    let text = '';
+    const ext = file.name.split('.').pop().toLowerCase();
+    if(ext === 'txt' || ext === 'md'){
+      text = await file.text();
+    } else if(ext === 'pdf'){
+      text = await extractPdfText(file);
+    } else if(ext === 'docx'){
+      const arrayBuffer = await file.arrayBuffer();
+      const result = await mammoth.extractRawText({arrayBuffer});
+      text = result.value;
+    } else {
+      setStatus('Unsupported file type: .' + ext, true);
+      return;
+    }
+    parseMarkerText(text);
+    renderLibrary();
+    setStatus('Imported ' + file.name + ' into the library.');
+  } catch(err){
+    setStatus('Import failed: ' + err.message, true);
+  }
+  e.target.value = '';
+};
+
+async function extractPdfText(file){
+  const arrayBuffer = await file.arrayBuffer();
+  const pdf = await pdfjsLib.getDocument({data: arrayBuffer}).promise;
+  let fullText = '';
+  for(let i=1; i<=pdf.numPages; i++){
+    const page = await pdf.getPage(i);
+    const content = await page.getTextContent();
+    let lastY = null, line = '';
+    content.items.forEach(item => {
+      const y = Math.round(item.transform[5]);
+      if(lastY !== null && Math.abs(y - lastY) > 2){
+        fullText += line + '\n';
+        line = '';
+      }
+      line += item.str + ' ';
+      lastY = y;
+    });
+    fullText += line + '\n\n';
+  }
+  return fullText;
+}
+
+// EXPORT / CLEAR
+document.getElementById('exportBtn').onclick = () => {
+  let out = '';
+  Object.entries(library.subjects).forEach(([sName, subj]) => {
+    out += `#SUBJECT ${sName}\n`;
+    Object.entries(subj.topics).forEach(([tName, topic]) => {
+      out += `#TOPIC ${tName}\n`;
+      Object.entries(topic.subtopics).forEach(([stName, st]) => {
+        out += `#SUBTOPIC ${stName}\n`;
+        CONTENT_MARKERS.forEach(marker => {
+          (st.data[marker]||[]).forEach(text => {
+            out += `#${marker} ${text}\n`;
+          });
+        });
+      });
+    });
+    out += '\n';
+  });
+  const blob = new Blob([out], {type:'text/plain'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'codex-export.txt';
+  a.click();
+};
+
+document.getElementById('clearBtn').onclick = () => {
+  if(confirm('Clear the entire library and progress? This cannot be undone.')){
+    library = {subjects:{}}; progress = {}; written = {};
+    saveLibrary(library); saveProgress(progress); saveWritten(written);
+    renderLibrary();
+    setStatus('Library cleared.');
+  }
+};
+
+// SEARCH
+document.getElementById('searchInput').addEventListener('input', (e) => renderSearchResults(e.target.value));
+
+function renderSearchResults(query){
+  const el = document.getElementById('searchResults');
+  const q = query.trim().toLowerCase();
+  let results = [];
+  Object.entries(library.subjects).forEach(([sName, subj]) => {
+    Object.entries(subj.topics).forEach(([tName, topic]) => {
+      Object.entries(topic.subtopics).forEach(([stName, st]) => {
+        let matched = null;
+        if(!q){
+          matched = stName;
+        } else {
+          if(stName.toLowerCase().includes(q)) matched = stName;
+          else {
+            for(const marker of CONTENT_MARKERS){
+              const hit = (st.data[marker]||[]).find(t => t.toLowerCase().includes(q));
+              if(hit){ matched = hit; break; }
+            }
+          }
+        }
+        if(matched) results.push({sName, tName, stName, snippet: matched});
+      });
+    });
+  });
+  if(results.length === 0){
+    el.innerHTML = `<div class="empty" style="padding:30px 10px;"><p>${q ? 'No matches for “'+escapeHtml(query)+'”.' : 'Type to search across your whole library.'}</p></div>`;
+    return;
+  }
+  el.innerHTML = results.slice(0,50).map(r => {
+    let snippet = escapeHtml(r.snippet);
+    if(q){
+      const re = new RegExp('(' + q.replace(/[.*+?^${}()|[\]\\]/g,'\\$&') + ')', 'ig');
+      snippet = snippet.replace(re, '<mark>$1</mark>');
+    }
+    return `<div class="result-item" onclick="openCourse('${escAttr(r.sName)}','${escAttr(r.tName)}','${escAttr(r.stName)}')">
+      <div class="path">${escapeHtml(r.sName)} / ${escapeHtml(r.tName)} / ${escapeHtml(r.stName)}</div>
+      <div class="snippet">${snippet}</div>
+    </div>`;
+  }).join('');
+}
+
+document.getElementById('schemaToggle').onclick = () => {
+  const ref = document.getElementById('schemaRef');
+  const btn = document.getElementById('schemaToggle');
+  const isOpen = ref.style.display !== 'none';
+  ref.style.display = isOpen ? 'none' : 'block';
+  btn.textContent = isOpen ? 'View full schema' : 'Hide schema';
+};
+
+document.getElementById('pasteToggle').onclick = () => {
+  const section = document.getElementById('pasteSection');
+  const btn = document.getElementById('pasteToggle');
+  const isOpen = section.style.display !== 'none';
+  section.style.display = isOpen ? 'none' : 'block';
+  btn.textContent = isOpen ? 'Paste text instead' : 'Hide paste box';
+};
+
+renderLibrary();
+
+if('serviceWorker' in navigator){
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('sw.js').catch(() => {});
+  });
+}
+</script>
+</body>
+</html>
